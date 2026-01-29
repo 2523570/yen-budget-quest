@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yen Budget Quest</title>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#16a34a" />
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f8fafc;
+      margin: 0;
+      padding: 16px;
+    }
+    h1 { font-size: 1.5rem; margin-bottom: 8px; }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+    label { font-size: 0.85rem; }
+    input, select, button {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border-radius: 10px;
+      border: 1px solid #cbd5e1;
+      font-size: 1rem;
+    }
+    button {
+      background: #16a34a;
+      color: white;
+      border: none;
+      margin-top: 12px;
+    }
+    .progress {
+      background: #e5e7eb;
+      border-radius: 999px;
+      overflow: hidden;
+      height: 16px;
+    }
+    .progress-bar {
+      height: 100%;
+      background: #22c55e;
+    }
+    .category {
+      margin-bottom: 12px;
+    }
+    .badge {
+      display: inline-block;
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      margin-top: 6px;
+    }
+    ul { padding-left: 0; list-style: none; }
+    li { font-size: 0.9rem; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+  <h1>💴 Yen Budget Quest</h1>
+
+  <div class="card">
+    <h2>🏆 Monthly Progress</h2>
+    <div id="level"></div>
+    <div class="progress">
+      <div class="progress-bar" id="overallProgress"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>➕ Add Expense</h2>
+    <label>Amount (¥)</label>
+    <input type="number" id="amount" />
+
+    <label>Category</label>
+    <select id="category">
+      <option value="food">Food</option>
+      <option value="eating">Eating Out</option>
+      <option value="misc">Miscellaneous</option>
+      <option value="luxury">Luxury Goods</option>
+    </select>
+
+    <button onclick="addExpense()">Add</button>
+  </div>
+
+  <div class="card">
+    <h2>📊 Categories</h2>
+    <div id="categories"></div>
+  </div>
+
+  <div class="card">
+    <h2>🔥 Streak</h2>
+    <div id="streak"></div>
+  </div>
+
+<script>
+const budgets = {
+  food: { name: 'Food', limit: 30000, spent: 0 },
+  eating: { name: 'Eating Out', limit: 20000, spent: 0 },
+  misc: { name: 'Miscellaneous', limit: 10000, spent: 0 },
+  luxury: { name: 'Luxury Goods', limit: 25000, spent: 0 }
+};
+
+let history = [];
+let currentMonth = new Date().toISOString().slice(0,7);
+
+let xp = 0;
+let streak = 0;
+
+function load() {
+  const data = JSON.parse(localStorage.getItem('budgetData'));
+  if (!data) return;
+
+  if (data.month !== currentMonth) {
+    history = data.history || [];
+    history.push({ month: data.month, budgets: data.budgets });
+    save();
+    return;
+  }
+
+  Object.assign(budgets, data.budgets);
+  xp = data.xp;
+  streak = data.streak;
+  history = data.history || [];
+}
+}
+
+function save() {
+  localStorage.setItem('budgetData', JSON.stringify({
+    month: currentMonth,
+    budgets,
+    xp,
+    streak,
+    history
+  }));));
+}
+
+function addExpense() {
+  const amount = Number(document.getElementById('amount').value);
+  const cat = document.getElementById('category').value;
+  if (!amount) return;
+
+  budgets[cat].spent += amount;
+  xp += 10;
+  streak += 1;
+
+  document.getElementById('amount').value = '';
+  save();
+  render();
+}
+
+function render() {
+  const container = document.getElementById('categories');
+  container.innerHTML = '';
+
+  let totalSpent = 0;
+  let totalLimit = 0;
+
+  Object.entries(budgets).forEach(([key, c]) => {
+    totalSpent += c.spent;
+    totalLimit += c.limit;
+    const pct = Math.min(100, (c.spent / c.limit) * 100);
+    if (pct >= 80 && pct < 100) {
+      document.body.insertAdjacentHTML('beforeend', `<div class="card">⚠️ Boss Alert! ${c.name} is at ${Math.floor(pct)}%</div>`);
+    }
+    container.innerHTML += `
+      <div class="category">
+        <strong>${c.name}</strong> ¥${c.spent} / ¥${c.limit}
+        <div class="progress"><div class="progress-bar" style="width:${pct}%"></div></div>
+        ${pct < 100 ? '<span class="badge">On Track</span>' : '<span class="badge">Over Budget!</span>'}
+      </div>`;
+  });
+
+  const overall = Math.min(100, (totalSpent / totalLimit) * 100);
+  document.getElementById('overallProgress').style.width = overall + '%';
+
+  const level = Math.floor(xp / 100) + 1;
+  document.getElementById('level').innerText = `Level ${level} – XP ${xp}`;
+  document.getElementById('streak').innerText = `🔥 ${streak} expense entries in a row`;
+}
+
+load();
+render();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+</script>
+</body>
+</html>
